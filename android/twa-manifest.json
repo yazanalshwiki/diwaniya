@@ -1,0 +1,49 @@
+{
+  "packageId": "com.diwaniyagames.app",
+  "host": "diwaniya-production-3476309a.up.railway.app",
+  "name": "ديوانية الورق",
+  "launcherName": "الديوانية",
+  "display": "standalone",
+  "themeColor": "#0D1433",
+  "themeColorDark": "#0D1433",
+  "navigationColor": "#0D1433",
+  "navigationColorDark": "#0D1433",
+  "navigationDividerColor": "#0D1433",
+  "navigationDividerColorDark": "#0D1433",
+  "backgroundColor": "#0D1433",
+  "enableNotifications": false,
+  "startUrl": "/?src=twa",
+  "iconUrl": "https://diwaniya-production-3476309a.up.railway.app/img/icon-512.png",
+  "maskableIconUrl": "https://diwaniya-production-3476309a.up.railway.app/img/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "diwaniya"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://diwaniya-production-3476309a.up.railway.app/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://diwaniya-production-3476309a.up.railway.app/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": []
+}

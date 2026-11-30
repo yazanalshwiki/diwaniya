@@ -3800,6 +3800,9 @@ function openStore(tab) {
   else if (storeTab === 'coins') {
     const P = packsInfo;
     if (!P) { loadPacks(); h = '<div class="empty">جاري التحميل…</div>'; }
+    else if (IN_APP && !playSvc && playSvc !== false) { initPlay().then(() => overlayKind === 'store' && openStore()); h = '<div class="empty">جاري التحميل…</div>'; }
+    else if (IN_APP && playSvc) h = '<div class="packs">' + Object.entries(P.packs).map(([k, v], i) => { const sku = P.play && P.play[k], d = playDetails[sku]; return `<button class="pack" data-gpack="${sku}"><div class="pk-c">🪙</div><b>${v.coins.toLocaleString('en')}</b><small>نقطة</small><em>${d ? esc(d.price) : '…'}</em>${i === 1 ? '<i class="pk-tag">الأكثر طلباً</i>' : ''}</button>`; }).join('') + '</div><p class="st-note">الدفع عن طريق Google Play</p>';
+    else if (IN_APP) h = '<div class="empty">💳 الشراء من داخل التطبيق سوف يتفعّل قريباً<br><small>الآن فيك تجمع نقاط من اللعب والمكافأة اليومية 🎁</small></div>';
     else if (!P.enabled) h = '<div class="empty">💳 شحن النقاط بالدفع سوف يتفعّل قريباً<br><small>الآن فيك تجمع نقاط من اللعب والمكافأة اليومية 🎁</small></div>';
     else h = '<div class="packs">' + Object.entries(P.packs).map(([k, v], i) => `<button class="pack" data-pack="${k}"><div class="pk-c">🪙</div><b>${v.coins.toLocaleString('en')}</b><small>نقطة</small><em>${v.sar} ريال</em>${i === 1 ? '<i class="pk-b">الأكثر طلباً</i>' : ''}</button>`).join('') + '</div><p class="st-note">الدفع بمدى، فيزا، ماستركارد أو STC Pay 🔒 والنقاط تنضاف فوراً</p>';
   }
@@ -3811,6 +3814,43 @@ function openStore(tab) {
   <button class="gold" style="width:100%;margin-top:10px" onclick="closeOverlay()">تمام</button>`);
 }
 let packsInfo = null;
+// ----- Google Play Billing (Digital Goods API inside the Android app) -----
+const IN_APP = document.referrer.startsWith('android-app://') || /[?&]src=twa\b/.test(location.search) || sessionStorage.getItem('twa') === '1';
+if (IN_APP) try { sessionStorage.setItem('twa', '1'); } catch {}
+let playSvc = null, playDetails = {};
+async function initPlay() {
+  if (playSvc) return playSvc;
+  try {
+    if (!('getDigitalGoodsService' in window)) { playSvc = false; return false; }
+    playSvc = await window.getDigitalGoodsService('https://play.google.com/billing');
+    if (!packsInfo) await loadPacks();
+    const skus = Object.values((packsInfo && packsInfo.play) || {});
+    const det = await playSvc.getDetails(skus);
+    for (const d of det) playDetails[d.itemId] = { price: new Intl.NumberFormat('ar-SA', { style: 'currency', currency: d.price.currency }).format(+d.price.value), title: d.title };
+    finishPendingPlay();
+    return playSvc;
+  } catch (e) { console.warn('play billing', e); playSvc = false; return false; }
+}
+async function verifyPlay(sku, ptoken) {
+  const r = await fetch('/api/play/verify', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ sku, token: ptoken }) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ');
+  try { await playSvc.consume(ptoken); } catch {}
+  if (j.user) { me = j.user; renderMe(); }
+  return j;
+}
+async function finishPendingPlay() {
+  try { for (const p of await playSvc.listPurchases()) { try { const j = await verifyPlay(p.itemId, p.purchaseToken); if (j.coins) toast(`+${j.coins.toLocaleString('en')} 🪙 وصلت نقاطك`); } catch {} } } catch {}
+}
+async function buyPlay(sku) {
+  if (!playSvc) return toast('الدفع مو متاح');
+  try {
+    const req = new PaymentRequest([{ supportedMethods: 'https://play.google.com/billing', data: { sku } }], { total: { label: 'Total', amount: { currency: 'SAR', value: '0' } } });
+    const res = await req.show();
+    const ptoken = res.details.purchaseToken;
+    try { const j = await verifyPlay(sku, ptoken); await res.complete('success'); SND.play('win'); toast(`+${(j.coins || 0).toLocaleString('en')} 🪙 مبروك!`); if (overlayKind === 'store') openStore(); }
+    catch (e) { await res.complete('fail'); toast(e.message || 'ما قدرنا نكمّل الشراء'); }
+  } catch (e) { if (e && e.name !== 'AbortError') toast('انلغى الشراء'); }
+}
 async function loadPacks() { try { packsInfo = await (await fetch('/api/packs')).json(); } catch { packsInfo = { enabled: false }; } if (overlayKind === 'store' && storeTab === 'coins') openStore(); }
 function loadMoyasar() {
   if (window.Moyasar) return Promise.resolve();
@@ -3860,6 +3900,7 @@ function menuAct(m) {
 }
 $('modal').addEventListener('click', (ev) => {
   const st = ev.target.closest('[data-stab]'); if (st) { SND.play('pop'); openStore(st.dataset.stab); return; }
+  const gp = ev.target.closest('[data-gpack]'); if (gp) { buyPlay(gp.dataset.gpack); return; }
   const pk = ev.target.closest('[data-pack]'); if (pk) { buyPack(pk.dataset.pack); return; }
   if (ev.target.closest('[data-daily]')) { storeOp('daily'); return; }
   if (ev.target.closest('[data-dz]')) { openDesigner(); return; }

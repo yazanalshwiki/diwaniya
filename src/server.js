@@ -45,6 +45,40 @@ async function creditPayment(payId) {
   } else { if (memPaid.has(pay.id)) return { uid, dup: true }; memPaid.add(pay.id); const u = mem.users.get(uid); if (u) u.points += pk.coins; }
   return { uid, coins: pk.coins };
 }
+// ================== Google Play Billing (inside the Android app) ==================
+// SKU ids to create in Play Console > Monetize > In-app products (managed, consumable)
+const PLAY_SKUS = { coins_1000: 'p1', coins_5000: 'p2', coins_15000: 'p3' };
+const PLAY_PKG = Bun.env.ANDROID_PACKAGE || 'com.diwaniyagames.app';
+let playSA = null; try { if (Bun.env.GOOGLE_SA_JSON) playSA = JSON.parse(Bun.env.GOOGLE_SA_JSON); } catch { console.error('bad GOOGLE_SA_JSON'); }
+let playTok = { t: '', exp: 0 };
+async function playToken() {
+  if (playTok.t && Date.now() < playTok.exp - 60000) return playTok.t;
+  const { createSign } = await import('node:crypto');
+  const now = Math.floor(Date.now() / 1000), b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: playSA.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(playSA.private_key).toString('base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + unsigned + '.' + sig });
+  const j = await r.json(); if (!j.access_token) throw new Error('Play auth failed');
+  playTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return playTok.t;
+}
+async function creditPlay(uid, sku, purchaseToken) {
+  const pkg = PLAY_SKUS[sku], pk = PACKS[pkg];
+  if (!pk || !purchaseToken) throw new Error('منتج غير معروف');
+  if (!playSA) throw new Error('الدفع من Google Play لسا مو مفعّل');
+  const tok = await playToken();
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PKG}/purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(purchaseToken)}`;
+  const r = await fetch(url, { headers: { authorization: 'Bearer ' + tok } });
+  if (!r.ok) throw new Error('ما قدرنا نتأكد من عملية الشراء');
+  const p = await r.json();
+  if (p.purchaseState !== 0) throw new Error('الشراء ما اكتمل');
+  const id = 'gp:' + (p.orderId || purchaseToken.slice(0, 60));
+  if (sql) {
+    const ins = await sql`insert into payments (id, uid, pkg, amount, coins) values (${id}, ${uid}, ${pkg}, ${pk.sar * 100}, ${pk.coins}) on conflict (id) do nothing returning id`;
+    if (!ins.length) return { dup: true, coins: 0 };
+    await sql`update users set points = points + ${pk.coins} where id = ${uid}`;
+  } else { if (memPaid.has(id)) return { dup: true, coins: 0 }; memPaid.add(id); const u = mem.users.get(uid); if (u) u.points += pk.coins; }
+  return { coins: pk.coins };
+}
 const LUX_ALL = ['heba', 'mawt', 'hubb', 'masdoum', 'cool', 'bosa', 'dahk', 'm3assab', 'tasfeeq', 'tamam', 'salam', 'quwwa', 'qalb', 'maksour', 'nar', 'malik', 'warda', 'qahwa', 'shay', 'dalla', 'hadiyye', 'kake', 'kas', 'waraq', 'almas', 'floos'];
 const LUX_FREE = ['tamam', 'tasfeeq', 'nar', 'qahwa', 'warda', 'salam'];
 const owns = (u, id) => CATALOG[id] === 0 || (u.items || []).includes(id);
@@ -705,7 +739,17 @@ const server = Bun.serve({
       const u = p && (await getUser(p.id));
       return u ? json({ user: { ...pub(u, true), isAdmin: await isAdminPlayer(u.id) } }) : json({ error: 'unauthorized' }, 401);
     }
-    if (url.pathname === '/api/packs') return json({ packs: PACKS, pk: MOYASAR_PK, enabled: !!(MOYASAR_PK && MOYASAR_SK) });
+    if (url.pathname === '/api/packs') return json({ packs: PACKS, pk: MOYASAR_PK, enabled: !!(MOYASAR_PK && MOYASAR_SK), play: Object.fromEntries(Object.entries(PLAY_SKUS).map(([s, k]) => [k, s])), playOn: !!playSA });
+    if (url.pathname === '/api/play/verify' && req.method === 'POST') {
+      const pz = verify((req.headers.get('authorization') || '').replace('Bearer ', '')); if (!pz) return json({ error: 'سجّل دخول' }, 401);
+      const { sku = '', token: ptok = '' } = await body(req);
+      try { const res = await creditPlay(pz.id, String(sku), String(ptok)); const u = await getUser(pz.id); const ws = clients.get(pz.id); if (ws) send(ws, { t: 'me', user: pub(u, true) }); return json({ ok: true, ...res, user: pub(u, true) }); }
+      catch (e) { return json({ error: e.message }, 400); }
+    }
+    if (url.pathname === '/.well-known/assetlinks.json') {
+      const fps = String(Bun.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean);
+      return Response.json(fps.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: PLAY_PKG, sha256_cert_fingerprints: fps } }] : []);
+    }
     if (url.pathname === '/pay/done') {
       // Moyasar redirects here after payment: ?id=...&status=...
       let msg = 'paid';
@@ -872,7 +916,8 @@ const server = Bun.serve({
       return new Response(f, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     }
     if (url.pathname === '/manifest.json') return Response.json({ name: 'ديوانية الورق', short_name: 'الديوانية', start_url: '/', display: 'standalone', background_color: '#0d1433', theme_color: '#0d1433', lang: 'ar', dir: 'rtl',
-      icons: [{ src: '/img/icon-192.png?v=3', sizes: '192x192', type: 'image/png' }, { src: '/img/icon-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'any' }] });
+      id: '/', scope: '/', orientation: 'portrait', categories: ['games', 'entertainment'], description: 'ألعاب ورق وطاولة عربية أونلاين مع أصحابك أو ضد البوتات',
+      icons: [{ src: '/img/icon-192.png?v=3', sizes: '192x192', type: 'image/png' }, { src: '/img/icon-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/img/icon-maskable-512.png?v=1', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] });
     if (/^\/img\/(av|tb|emo)\/[a-z0-9]+\.webp$/.test(url.pathname)) {
       const f = Bun.file(ROOT + 'public' + url.pathname);
       if (!(await f.exists())) return new Response('not found', { status: 404 });
