@@ -319,7 +319,7 @@ function roomView(r, uid) {
     chat: r.chat.slice(-40),
     voice: [...r.voice],
     deadline: r.deadline || (eng && eng.deadline) || null,
-    engine: eng ? eng.view(mySeat) : null,
+    engine: eng ? (() => { try { return eng.view(mySeat); } catch (e) { console.error('view error', r.game, e && e.message); return null; } })() : null,
     result: r.result || null,
   };
 }
@@ -387,7 +387,7 @@ async function restoreRooms() {
       const d = typeof data === 'string' ? JSON.parse(data) : data;
       const r = { ...d, eng: undefined, watchers: new Set(), voice: new Set(), engine: null, timer: null };
       r.seats = d.seats.map((s) => s && { ...s, awaySince: s.bot ? null : Date.now() });
-      if (d.eng) { const e = createGame(d.game); Object.assign(e, JSON.parse(JSON.stringify(d.eng), rev)); if (e.pending && e.afterWait === undefined && e.constructor.prototype.wait && !e.pending.fn && !e.endsAt) e.pending = null; r.engine = e; attachHooks(r); }
+      if (d.eng) { const e = createGame(d.game); { const src = JSON.parse(JSON.stringify(d.eng), rev); for (const k of Object.keys(src)) if (typeof e[k] !== 'function') e[k] = src[k]; } if (e.pending && e.afterWait === undefined && e.constructor.prototype.wait && !e.pending.fn && !e.endsAt) e.pending = null; r.engine = e; attachHooks(r); }
       rooms.set(r.code, r);
       for (const s of r.seats) if (s && s.uid && !s.left) userRoom.set(s.uid, r.code);
     } catch (err) { console.error('restore room', err.message); }
@@ -658,6 +658,8 @@ setInterval(() => {
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
+process.on('uncaughtException', (e) => console.error('uncaught', e && e.stack || e));
+process.on('unhandledRejection', (e) => console.error('unhandled', e && e.stack || e));
 try { await restoreRooms(); } catch (e) { console.error('restoreRooms', e.message); }
 const server = Bun.serve({
   port: PORT,

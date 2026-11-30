@@ -9,7 +9,7 @@ export class Shayeb extends UIGame {
     super('shayeb', 4);
     const d = shuffle(deck52().filter((c) => c !== 'C13'));
     this.hands = [[], [], [], []]; d.forEach((c, i) => this.hands[i % 4].push(c));
-    this.hands = this.hands.map((h) => this.strip(h)); this.out = []; this.turn = rnd(4); this.drew = null; this.skipOut();
+    this.hands = this.hands.map((h) => this.strip(h)); this.done = []; this.turn = rnd(4); this.drew = null; this.skipOut();
   }
   strip(h) { const by = {}; for (const c of h) (by[rank(c)] ||= []).push(c); const keep = []; for (const r in by) { const g = by[r]; if (g.length % 2) keep.push(g[0]); } return shuffle(keep); }
   active() { return [0, 1, 2, 3].filter((i) => this.hands[i].length); }
@@ -22,7 +22,7 @@ export class Shayeb extends UIGame {
     const pair = this.hands[seat].findIndex((x) => rank(x) === rank(c));
     if (pair >= 0) { this.hands[seat].splice(pair, 1); this.msg = `${this.nm(seat)} سحب ورقة وطلعت جوز 👌`; } else { this.hands[seat].push(c); shuffle(this.hands[seat]); this.msg = `${this.nm(seat)} سحب ورقة من ${this.nm(tg)}`; }
     this.drew = { seat, c: seat === seat ? c : null }; this.bump();
-    for (const s of [seat, tg]) if (!this.hands[s].length && !this.out.includes(s)) this.out.push(s);
+    for (const s of [seat, tg]) if (!this.hands[s].length && !this.done.includes(s)) this.done.push(s);
     const act = this.active();
     if (act.length === 1) { const loser = act[0]; this.scores = [0, 1, 2, 3].map((x) => (x === loser ? 0 : 1)); return this.end([0, 1, 2, 3].filter((x) => x !== loser), `👴 ${this.nm(loser)} علق معه الشايب!`); }
     this.wait(700, () => { this.turn = this.next(seat, (x) => !this.hands[x].length); });
