@@ -1184,7 +1184,7 @@ const SND = (() => {
   function loadSamples() {
     if (smpLoading) return; smpLoading = true;
     for (const n of UI_NAMES) fetch(SND_URL + n + '.mp3?v=3').then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => { SMP['ui-' + n] = buf; }).catch(() => {});
-    for (const n of SMP_NAMES) fetch('/snd/' + n + '.mp3?v=3').then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => { SMP[n] = buf; }).catch(() => {});
+    for (const n of SMP_NAMES) fetch('/snd/' + n + '.mp3?v=5').then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => { SMP[n] = buf; }).catch(() => {});
   }
   function smp(n, t, vol, rate) {
     const b = SMP[n]; if (!b) return false;
@@ -3316,7 +3316,7 @@ const PHRASES = ['هيا بسرعة 😅', 'حلوة! 👏', 'هاردلك', 'ص
 const FXE = {
   laugh: { e: '😂', l: 'ضحك', t: 'هههههههه', s: 'laugh', a: 'bounce', p: '😂' },
   scream: { e: '😱', l: 'صريخ', t: 'آآآآآآه!', s: 'scream', a: 'shake', p: '❗' },
-  burn: { e: '🔥', l: 'حرقوني', t: 'حرقووني حرق!', s: 'fire', a: 'shake', p: '🔥', say: 'حرقووني حرق', voice: 'burn', cls: 'burn' },
+  burn: { e: '🔥', l: 'حرقوني', t: 'حرقووني حرق!', s: 'burn', a: 'shake', p: '🔥', cls: 'burn' },
   clap: { e: '👏', l: 'تصفيق', t: 'برافو!', s: 'clap', a: 'pulse', p: '✨' },
   cry: { e: '😭', l: 'بكي', t: 'يا حرام 💔', s: 'cry', a: 'sway', p: '💧' },
   angry: { e: '😡', l: 'عصبية', t: 'عصّبتني!', s: 'angry', a: 'shake', p: '💢' },
@@ -4176,7 +4176,7 @@ if (token) {
   });
   R();
 })();
-(()=>{const VO="/snd/",V={};for(const k of ["burn","laugh","cry","angry","scream","clap","kiss","party"])V[k]=VO+k+".mp3?v=4";const A={};for(const k in V){A[k]=new Audio(V[k]);A[k].preload="auto"}let un=!1;document.addEventListener("pointerdown",()=>{if(un)return;un=!0;for(const k in A){const a=A[k];a.muted=!0;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=!1}).catch(()=>{a.muted=!1})}},{passive:!0});const p=SND.play.bind(SND);SND.play=n=>{const a=A[n];if(!a)return p(n);if(SND.isMuted())return!0;try{a.currentTime=0;a.volume=1;a.play().catch(()=>p(n))}catch{return p(n)}return!0}})();
+(()=>{const VO="/snd/",V={};for(const k of ["burn","laugh","cry","angry","scream","clap","kiss","party"])V[k]=VO+k+".mp3?v=5";const A={};for(const k in V){A[k]=new Audio(V[k]);A[k].preload="auto"}let un=!1;document.addEventListener("pointerdown",()=>{if(un)return;un=!0;for(const k in A){const a=A[k];a.muted=!0;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=!1}).catch(()=>{a.muted=!1})}},{passive:!0});const p=SND.play.bind(SND);SND.play=n=>{const a=A[n];if(!a)return p(n);if(SND.isMuted())return!0;try{a.currentTime=0;a.volume=1;a.play().catch(()=>p(n))}catch{return p(n)}return!0}})();
 </script>
 </body>
 </html>
