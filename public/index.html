@@ -898,7 +898,7 @@ button.ghost{border-color:rgba(255,255,255,.14)!important;background:rgba(255,25
 @media (max-width:430px){
   .pl.r1{right:2px}.pl.r3{left:2px}
 }
-.mebar .info{min-width:0;flex:1 1 auto;overflow:hidden}
+.mebar .info{min-width:0;flex:1 1 auto;overflow:visible}
 .mebar .info>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #meInf{max-width:38vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mebar .ib{flex:0 0 auto}
@@ -989,6 +989,26 @@ button.ghost{border-color:rgba(255,255,255,.14)!important;background:rgba(255,25
 #table.tb-lux .felt::before{content:"";position:absolute;inset:auto;border:0;border-radius:0;left:50%;top:50%;width:min(46%,170px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;opacity:.1;
   background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='none' stroke='%23e7c873' stroke-width='1.2'><circle cx='50' cy='50' r='46'/><circle cx='50' cy='50' r='38'/><path d='M50 8 L58 42 L92 50 L58 58 L50 92 L42 58 L8 50 L42 42 Z'/><path d='M50 22 L55 45 L78 50 L55 55 L50 78 L45 55 L22 50 L45 45 Z'/></g></svg>") center/contain no-repeat}
 .tprev.tb-lux .felt{background:var(--felt) padding-box,var(--rim) border-box;box-shadow:0 0 0 2px #d4af5a}
+
+/* luxury card corners: rank and suit stacked cleanly, never overlapping */
+.cs-lux .c .r{font-size:calc(var(--cw,60px)*.3);line-height:.92;top:calc(var(--cw,60px)*.07);left:calc(var(--cw,60px)*.09);letter-spacing:-.5px}
+.cs-lux .c .r.ten{letter-spacing:-2.5px;font-size:calc(var(--cw,60px)*.27)}
+.cs-lux .c .s1{top:calc(var(--cw,60px)*.39);left:calc(var(--cw,60px)*.1);font-size:calc(var(--cw,60px)*.25)}
+.cs-lux .c:not(.court)::after{display:none}
+.cs-lux .c .big{right:calc(var(--cw,60px)*.1);bottom:calc(var(--cw,60px)*.08)}
+.cs-lux .c{color:#0d0d0d}
+/* doubled cards: show the actual card next to the player, with a x2 seal */
+.dblc{display:flex;gap:4px;justify-content:center;margin-top:3px}
+.dblw{position:relative;animation:dblIn .45s cubic-bezier(.2,.9,.3,1.3) both}
+.dblw .c{--cw:34px;box-shadow:0 0 0 2px #e7c873,0 4px 10px rgba(0,0,0,.55)}
+.dblw .c .big{font-size:calc(var(--cw)*.55)}
+.dblw i{position:absolute;top:-7px;right:-9px;font-style:normal;font-weight:900;font-size:11px;line-height:1;padding:3px 5px;border-radius:9px;background:linear-gradient(#c8102e,#8a0a1e);color:#fff;border:1.5px solid #f3dc98;box-shadow:0 2px 5px rgba(0,0,0,.5);direction:ltr}
+.dblw.gone .c{filter:grayscale(.85) brightness(.6)}
+.dblw.gone::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:3px;background:#ff3b30;transform:rotate(-28deg);border-radius:2px}
+@keyframes dblIn{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+.mex .dblc{justify-content:flex-start}
+.mex .dblw .c{--cw:22px}.mex .dblc{margin-top:0;padding-top:5px}.mex .dblw{animation:none}.mex .dblw i{font-size:9px;top:-4px;right:-7px;padding:2px 3px}
+.mebar .info>.mex{overflow:visible;white-space:normal}
 </style>
 </head>
 <body>
@@ -1614,7 +1634,7 @@ function trixExtra(e, i) {
   const dn = showD ? pen.filter((c) => c[0] === 'D').length : 0;
   const eaten = new Set((e.pen || []).flat());
   let h = '';
-  if (dbl.length) h += `<div class="xrow dbl"><b>دبّل</b>${dbl.map((c) => chipC(c).replace('class="ch', `class="ch${eaten.has(c) ? ' gone' : ''}`)).join('')}</div>`;
+  if (dbl.length) h += `<div class="dblc">${dbl.map((c) => `<div class="dblw${eaten.has(c) ? ' gone' : ''}">${cardHtml(c, 'mini')}<i>✖2</i></div>`).join('')}</div>`;
   if (big.length || dn) h += `<div class="xrow ate"><b>أكل</b>${big.map((c) => { const by = (e.doubled || {})[c]; return chipC(c).replace('class="ch', `class="ch${by !== undefined ? ' x2' : ''}`); }).join('')}${dn ? `<i class="ch dn">${dn} ديناري</i>` : ''}</div>`;
   return h;
 }
@@ -4156,7 +4176,7 @@ if (token) {
   });
   R();
 })();
-(()=>{const VO="/snd/",V={};for(const k of ["burn","laugh","cry","angry","scream"])V[k]=VO+k+".mp3?v=3";const A={};for(const k in V){A[k]=new Audio(V[k]);A[k].preload="auto"}let un=!1;document.addEventListener("pointerdown",()=>{if(un)return;un=!0;for(const k in A){const a=A[k];a.muted=!0;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=!1}).catch(()=>{a.muted=!1})}},{passive:!0});const p=SND.play.bind(SND);SND.play=n=>{const a=A[n];if(!a)return p(n);if(SND.isMuted())return!0;try{a.currentTime=0;a.volume=1;a.play().catch(()=>p(n))}catch{return p(n)}return!0}})();
+(()=>{const VO="/snd/",V={};for(const k of ["burn","laugh","cry","angry","scream","clap","kiss","party"])V[k]=VO+k+".mp3?v=4";const A={};for(const k in V){A[k]=new Audio(V[k]);A[k].preload="auto"}let un=!1;document.addEventListener("pointerdown",()=>{if(un)return;un=!0;for(const k in A){const a=A[k];a.muted=!0;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=!1}).catch(()=>{a.muted=!1})}},{passive:!0});const p=SND.play.bind(SND);SND.play=n=>{const a=A[n];if(!a)return p(n);if(SND.isMuted())return!0;try{a.currentTime=0;a.volume=1;a.play().catch(()=>p(n))}catch{return p(n)}return!0}})();
 </script>
 </body>
 </html>
