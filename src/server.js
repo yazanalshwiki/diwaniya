@@ -17,9 +17,9 @@ const AWAY_MS = 10000;      // disconnected grace before bot takes over
 const WIN_PTS = 30, LOSS_PTS = 10, START_PTS = +(Bun.env.START_PTS || 1000), DAILY_PTS = 100;
 // ================== Store catalog (prices in coins) ==================
 const CATALOG = {
-  'cs:classic': 0, 'cs:four': 300, 'cs:ivory': 500, 'cs:dark': 500,
-  'bk:red': 0, 'bk:blue': 200, 'bk:green': 200, 'bk:gold': 800,
-  'tb:real': 0, 'tb:sky': 0, 'tb:green': 300, 'tb:wood': 500, 'tb:black': 800, 'tb:neon': 1000,
+  'cs:lux': 0, 'cs:classic': 0, 'cs:four': 300, 'cs:ivory': 500, 'cs:dark': 500,
+  'bk:lux': 0, 'bk:red': 0, 'bk:blue': 200, 'bk:green': 200, 'bk:gold': 800,
+  'tb:lux': 0, 'tb:real': 0, 'tb:sky': 0, 'tb:green': 300, 'tb:wood': 500, 'tb:black': 800, 'tb:neon': 1000,
   'tb:igreen': 300, 'tb:iblue': 300, 'tb:iblack': 400, 'tb:iwood': 500, 'tb:ired': 600, 'tb:iquilt': 600, 'tb:ipurple': 700, 'tb:imarble': 800,
   'tb:icasino': 900, 'tb:ineon': 1000, 'tb:isnow': 1000, 'tb:idesert': 1000, 'tb:iroyal': 1200, 'tb:iramadan': 1200, 'tb:iriyadh': 1500,
   'emo:lux': 600,
