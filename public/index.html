@@ -1032,6 +1032,10 @@ button.ghost{border-color:rgba(255,255,255,.14)!important;background:rgba(255,25
 #a2hs .a2x{background:none;border:0;color:#9aa6bf;font-size:16px;padding:4px 8px;cursor:pointer}
 #a2hs .a2arrow{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);font-style:normal;font-size:22px;color:#f3dc98;animation:a2b 1s ease-in-out infinite}
 @keyframes a2b{50%{transform:translate(-50%,6px)}}
+
+.pl[data-seat],.sbox.full{cursor:pointer}
+.pcav{width:86px;height:86px;margin:0 auto;border-radius:50%;overflow:hidden;border:2px solid rgba(212,175,90,.7);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.pcav>*{width:100%;height:100%}
 </style>
 </head>
 <body>
@@ -1602,7 +1606,7 @@ function renderWaiting() {
       inner = `<div class="wempty">＋</div><button class="small wsit" data-sit="${i}">اجلس هنا</button>${tb}`;
       if (room.isHost) inner += `<button class="small ghost wbot" data-bot="${i}">+ بوت</button>`;
     }
-    return `<div class="seat p${p}" style="--sc:${col}"><div class="sbox ${i === room.mySeat ? 'me' : ''} ${s ? 'full' : 'free'}">${inner}</div></div>`;
+    return `<div class="seat p${p}" style="--sc:${col}"><div class="sbox ${i === room.mySeat ? 'me' : ''} ${s ? 'full' : 'free'}" data-pseat="${i}">${inner}</div></div>`;
   }).join('');
   S.querySelectorAll('[data-sit]').forEach((b) => (b.onclick = () => sendWs({ t: 'sit', seat: +b.dataset.sit })));
   S.querySelectorAll('[data-bot]').forEach((b) => (b.onclick = () => sendWs({ t: 'addBot', seat: +b.dataset.bot })));
@@ -1825,7 +1829,7 @@ function renderTable() {
   if (a && a.bid) {
     let btns = '';
     for (let v = a.bid.min; v <= a.bid.max; v++) btns += `<button class="gold" data-act='${JSON.stringify({ type: 'bid', value: v })}'>${v}</button>`;
-    panel = `<h4>${e.type === 't41' ? 'اختر الطلبة' : 'المزايدة'}</h4><div class="g">${btns}</div>${a.canPass ? `<button class="pass" data-act='{"type":"pass"}'>باص</button>` : ''}`;
+    panel = `<h4>${e.type === 't41' ? 'اختر الطلبة' : 'المزايدة'}</h4>${e.type === 't41' && a.bid.min > 2 ? `<div style="text-align:center;color:#f3dc98;font-size:13px;margin:-4px 0 8px">⚠️ نقاطك ${e.scores[mine]} — الطلب الإجباري ${a.bid.min} أو أكثر</div>` : ''}<div class="g">${btns}</div>${a.canPass ? `<button class="pass" data-act='{"type":"pass"}'>باص</button>` : ''}`;
   } else if (a && a.trump) {
     panel = `<h4>اختر الطرنيب</h4><div class="g">` + ['S', 'H', 'D', 'C'].map((s) => `<button style="background:#fff;font-size:34px;box-shadow:0 3px 0 #999" data-act='${JSON.stringify({ type: 'trump', suit: s })}'>${suitHtml(s)}</button>`).join('') + '</div>';
   } else if (a && a.contracts) {
@@ -4236,6 +4240,24 @@ if (token) {
   }
   setTimeout(build, 6000);
 })();
+
+// ===== tap a player at the table -> profile card with "add friend" =====
+async function openPlayerCard(i) {
+  const s = room && room.seats && room.seats[i];
+  if (!s || s.bot || !s.uid || !me || s.uid === me.id) return;
+  if (!FR.friends.length && !FR.incoming.length && !FR.outgoing.length) { try { FR = await frApi(); } catch {} }
+  const has = (l) => (l || []).some((f) => f.id === s.uid);
+  const btn = has(FR.friends) ? '<div class="meta" style="font-size:15px">صديقك ✓</div>'
+    : has(FR.outgoing) ? '<div class="meta" style="font-size:15px">انبعت طلب الصداقة ✓</div>'
+    : has(FR.incoming) ? `<button class="gold" style="width:100%" data-fadd="${s.uid}">🤝 قبول طلب الصداقة</button>`
+    : `<button class="gold" style="width:100%" data-fadd="${s.uid}">➕ أضفه كصديق</button>`;
+  openModal('pcard', `<div style="text-align:center"><div class="pcav">${avPic(s)}</div><h3 style="margin:10px 0 4px">${esc(s.name)}</h3><div class="meta" style="margin-bottom:14px">${s.uid === room.hostId ? '👑 صاحب الطاولة' : 'لاعب'}</div>${btn}<button class="ghost" style="width:100%;margin-top:8px" onclick="closeOverlay()">إغلاق</button></div>`);
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('button,[data-act]')) return;
+  const el = ev.target.closest('.pl[data-seat], .sbox.full[data-pseat]'); if (!el) return;
+  openPlayerCard(+(el.dataset.seat ?? el.dataset.pseat));
+});
 </script>
 </body>
 </html>

@@ -200,6 +200,8 @@ export class Tarneeb41 extends TrickGame {
     this.startHand();
   }
   minTotal() { return 11; }
+  // Forced minimum bid: a player on 30+ must bid at least 3, on 40+ at least 4
+  minBid(seat) { const sc = this.scores[seat]; return sc >= 40 ? 4 : sc >= 30 ? 3 : 2; }
   startHand() {
     this.resetHand();
     this.handNo++;
@@ -218,7 +220,8 @@ export class Tarneeb41 extends TrickGame {
     if (this.phase === 'bidding') {
       if (a.type !== 'bid') throw new Error('يجب تطلب');
       const v = +a.value;
-      if (!(v >= 2 && v <= 13)) throw new Error('الطلب من 2 إلى 13');
+      const mn = this.minBid(seat);
+      if (!(v >= mn && v <= 13)) throw new Error(mn > 2 ? `نقاطك ${this.scores[seat]} — لازم تطلب ${mn} أو أكثر` : 'الطلب من 2 إلى 13');
       this.bids[seat] = v;
       if (this.bids.every((b) => b !== null)) {
         const sum = this.bids.reduce((x, y) => x + y, 0);
@@ -269,12 +272,12 @@ export class Tarneeb41 extends TrickGame {
   }
   view(seat) {
     return { ...this.baseView(seat), bids: this.bids, scores: this.scores, minTotal: this.minTotal(), flipCard: this.flipCard,
-      actions: seat === this.turn && this.phase === 'bidding' && !this.pending ? { bid: { min: 2, max: 13 } } : null };
+      actions: seat === this.turn && this.phase === 'bidding' && !this.pending ? { bid: { min: this.minBid(seat), max: 13 } } : null };
   }
   botAction(seat) {
     if (this.phase === 'bidding') {
       const est = Math.round(estimateTricks(this.hands[seat], this.trump));
-      let v = Math.max(2, Math.min(13, est));
+      let v = Math.max(this.minBid(seat), Math.min(13, est));
       const others = this.bids.filter((b, i) => i !== seat && b !== null);
       if (others.length === 3) {
         const sum = others.reduce((x, y) => x + y, 0);
