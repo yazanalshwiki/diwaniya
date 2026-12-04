@@ -398,24 +398,33 @@ const saveQ = new Map();
 function saveRoom(r) {
   if (!sql || !rooms.has(r.code)) return;
   clearTimeout(saveQ.get(r.code));
-  saveQ.set(r.code, setTimeout(async () => {
+  saveQ.set(r.code, setTimeout(() => writeRoom(r), 1500));
+}
+async function writeRoom(r, force) {
     saveQ.delete(r.code);
     const e = r.engine;
-    if (e && e.pending && typeof e.afterWait === 'function') return saveRoom(r); // mid-animation closure; save at the next stable point
+    if (!force && e && e.pending && typeof e.afterWait === 'function') return saveRoom(r); // mid-animation closure; save at the next stable point
     try {
       const eng = e ? JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !SKIP_KEYS.has(k))), rep)) : null;
       const data = { code: r.code, game: r.game, priv: r.priv, host: r.host, status: r.status, vip: r.vip, turnMs: r.turnMs, speed: r.speed, fill: r.fill, result: r.result || null,
         seats: r.seats.map((s) => s && { uid: s.uid || null, name: s.name, bot: !!s.bot, av: s.av || null, ph: s.ph || 0, left: !!s.left }), chat: r.chat.slice(-40), created: r.created, eng };
       await sql`insert into room_state (code, data, at) values (${r.code}, ${JSON.stringify(data)}::jsonb, now()) on conflict (code) do update set data = excluded.data, at = now()`;
     } catch (err) { console.error('saveRoom', err.message); }
-  }, 1500));
 }
+// Railway sends SIGTERM before a redeploy: write every live table now so nobody loses their game
+let flushing = false;
+async function flushRooms() {
+  if (flushing) return; flushing = true;
+  try { await Promise.race([Promise.all([...rooms.values()].filter((r) => r.status !== 'finished').map((r) => { clearTimeout(saveQ.get(r.code)); return writeRoom(r, !(r.engine && r.engine.pending && typeof r.engine.afterWait === 'function')); })), new Promise((ok) => setTimeout(ok, 4000))]); } catch {}
+  process.exit(0);
+}
+process.on('SIGTERM', flushRooms); process.on('SIGINT', flushRooms);
 async function dropRoomState(code) { if (sql) try { await sql`delete from room_state where code = ${code}`; } catch {} }
 async function restoreRooms() {
   if (!sql) return;
   await sql`create table if not exists room_state (code text primary key, data jsonb not null, at timestamptz not null default now())`;
   await sql`delete from room_state where at < now() - interval '3 hours'`;
-  const rows = await sql`select data from room_state`;
+  const rows = await sql`select data from room_state order by at asc`; // newest last, so a player's latest table wins
   for (const { data } of rows) {
     try {
       const d = typeof data === 'string' ? JSON.parse(data) : data;
@@ -423,7 +432,7 @@ async function restoreRooms() {
       r.seats = d.seats.map((s) => s && { ...s, awaySince: s.bot ? null : Date.now() });
       if (d.eng) { const e = createGame(d.game); { const src = JSON.parse(JSON.stringify(d.eng), rev); for (const k of Object.keys(src)) if (typeof e[k] !== 'function') e[k] = src[k]; } if (e.pending && e.afterWait === undefined && e.constructor.prototype.wait && !e.pending.fn && !e.endsAt) e.pending = null; r.engine = e; attachHooks(r); }
       rooms.set(r.code, r);
-      for (const s of r.seats) if (s && s.uid && !s.left) userRoom.set(s.uid, r.code);
+      if (r.status !== 'finished') for (const s of r.seats) if (s && s.uid && !s.left) userRoom.set(s.uid, r.code);
     } catch (err) { console.error('restore room', err.message); }
   }
   if (rows.length) console.log('restored rooms:', rows.length);
