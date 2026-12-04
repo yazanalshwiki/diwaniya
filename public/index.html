@@ -6,7 +6,11 @@
 <meta name="theme-color" content="#1a2238">
 <link rel="icon" type="image/png" href="/img/favicon.png?v=3">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png?v=3">
-<link rel="manifest" href="/manifest.json?v=3">
+<link rel="manifest" href="/manifest.json?v=4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الديوانية">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="ديوانية الورق — أكتر من ٤٠ لعبة جماعية أونلاين: تركس، طرنيب، بلياردو، نرد، ألعاب تحدي وألعاب جمعات مع أصحابك.">
 <meta property="og:title" content="ديوانية الورق">
 <meta property="og:description" content="أكتر من ٤٠ لعبة جماعية أونلاين — ورق • نرد • تحدي • ألعاب جمعات">
@@ -1009,6 +1013,25 @@ button.ghost{border-color:rgba(255,255,255,.14)!important;background:rgba(255,25
 .mex .dblc{justify-content:flex-start}
 .mex .dblw .c{--cw:22px}.mex .dblc{margin-top:0;padding-top:5px}.mex .dblw{animation:none}.mex .dblw i{font-size:9px;top:-4px;right:-7px;padding:2px 3px}
 .mebar .info>.mex{overflow:visible;white-space:normal}
+
+/* add-to-home-screen banner */
+#a2hs{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9000;display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;
+  background:linear-gradient(135deg,#1b2440,#10162b);border:1px solid rgba(212,175,90,.55);box-shadow:0 14px 34px rgba(0,0,0,.55);color:#f1ead8;
+  transform:translateY(140%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1.1),opacity .3s}
+#a2hs.on{transform:none;opacity:1}
+#a2hs img{width:46px;height:46px;border-radius:12px;flex:0 0 auto}
+#a2hs .a2t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;line-height:1.5}
+#a2hs .a2t>b{font-size:14.5px}
+#a2hs small{font-size:12px;color:#c9cfdd}
+#a2hs small b{color:#f3dc98}
+#a2hs .yescan{display:none}
+#a2hs.can .yescan{display:block}#a2hs.can .nocan{display:none}
+#a2hs.help .nocan{display:block;color:#ffe7a8}
+#a2hs .a2b{display:flex;flex-direction:column;align-items:center;gap:6px}
+#a2hs .a2go{padding:8px 16px;font-size:14px;border-radius:10px}
+#a2hs .a2x{background:none;border:0;color:#9aa6bf;font-size:16px;padding:4px 8px;cursor:pointer}
+#a2hs .a2arrow{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);font-style:normal;font-size:22px;color:#f3dc98;animation:a2b 1s ease-in-out infinite}
+@keyframes a2b{50%{transform:translate(-50%,6px)}}
 </style>
 </head>
 <body>
@@ -4177,6 +4200,42 @@ if (token) {
   R();
 })();
 (()=>{const VO="/snd/",V={};for(const k of ["burn","laugh","cry","angry","scream","clap","kiss","party"])V[k]=VO+k+".mp3?v=6";const A={};for(const k in V){A[k]=new Audio(V[k]);A[k].preload="auto"}let un=!1;document.addEventListener("pointerdown",()=>{if(un)return;un=!0;for(const k in A){const a=A[k];a.muted=!0;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=!1}).catch(()=>{a.muted=!1})}},{passive:!0});const p=SND.play.bind(SND);SND.play=n=>{const a=A[n];if(!a)return p(n);if(SND.isMuted())return!0;try{a.currentTime=0;a.volume=1;a.play().catch(()=>p(n))}catch{return p(n)}return!0}})();
+
+// ===== "Add to home screen" banner for new visitors =====
+(() => {
+  const ua = navigator.userAgent || '';
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  const inAppBrowser = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|WhatsApp|Twitter/i.test(ua);
+  if ('serviceWorker' in navigator && !IN_APP) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if (standalone || IN_APP || !(isIOS || isAndroid)) return;
+  let snooze = 0; try { snooze = +localStorage.getItem('a2hs_snooze') || 0; } catch {}
+  if (Date.now() < snooze) return;
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; const b = document.getElementById('a2hs'); if (b) b.classList.add('can'); });
+  window.addEventListener('appinstalled', () => { hide(7 * 864e5 * 52); toast('🎉 انضافت الديوانية لشاشتك'); });
+  function hide(ms) { const b = document.getElementById('a2hs'); if (b) { b.classList.remove('on'); setTimeout(() => b.remove(), 400); } try { localStorage.setItem('a2hs_snooze', String(Date.now() + ms)); } catch {} }
+  const shareIco = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  function build() {
+    if (document.getElementById('a2hs') || (typeof room !== 'undefined' && room)) return;
+    const el = document.createElement('div'); el.id = 'a2hs'; el.className = deferred ? 'can' : '';
+    let body;
+    if (inAppBrowser) body = `<b>افتح الديوانية بالمتصفح</b><small>هالمتصفح ما بيدعم التثبيت. اضغط <b>⋮</b> أو <b>…</b> فوق واختار <b>${isIOS ? 'فتح في Safari' : 'فتح في Chrome'}</b>، وبعدين بتقدر تضيفها لشاشتك.</small>`;
+    else if (isIOS) body = `<b>ثبّت الديوانية على شاشتك 📲</b><small>اضغط زر المشاركة ${shareIco} تحت، وبعدين اختار <b>إضافة إلى الشاشة الرئيسية</b> ➕</small>`;
+    else body = `<b>ثبّت الديوانية على شاشتك 📲</b><small class="nocan">من قائمة المتصفح <b>⋮</b> اختار <b>إضافة إلى الشاشة الرئيسية</b> أو <b>تثبيت التطبيق</b></small><small class="yescan">بتفتح بضغطة وحدة متل أي تطبيق، وبدون شريط المتصفح</small>`;
+    el.innerHTML = `<img src="/img/icon-192.png?v=3" alt=""><div class="a2t">${body}</div><div class="a2b">${!isIOS && !inAppBrowser ? '<button class="gold a2go">ثبّت</button>' : ''}<button class="a2x" aria-label="إغلاق">✕</button></div>${isIOS && !inAppBrowser ? '<i class="a2arrow">⬇</i>' : ''}`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    el.querySelector('.a2x').onclick = () => hide(3 * 864e5);
+    const go = el.querySelector('.a2go');
+    if (go) go.onclick = async () => {
+      if (deferred) { deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; if (r && r.outcome === 'accepted') hide(365 * 864e5); else hide(3 * 864e5); }
+      else { el.classList.add('help'); }
+    };
+  }
+  setTimeout(build, 6000);
+})();
 </script>
 </body>
 </html>
