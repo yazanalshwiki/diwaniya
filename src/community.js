@@ -1,5 +1,7 @@
 // Community: public/private text channels, DMs, and voice rooms (WebRTC mesh signalling).
 export function makeCommunity({ sql, clients, send, getUser, frGet, isAdminPlayer }) {
+  // jsonb may come back as text (sometimes double-encoded) — always normalize to an array of numbers
+  const memArr = (v) => { for (let k = 0; k < 3 && typeof v === 'string'; k++) { try { v = JSON.parse(v); } catch { v = []; } } return Array.isArray(v) ? v.map(Number).filter((x) => x > 0) : []; };
   const chans = new Map(); // id -> {id,name,kind,priv,owner,members:[],icon,last_at,last}
   const memMsgs = new Map(); let memMsgId = 1, memChId = 1;
   const vc = new Map(); // ch -> Map(uid -> {id,name,av,ph,mute})
@@ -15,7 +17,7 @@ export function makeCommunity({ sql, clients, send, getUser, frGet, isAdminPlaye
       await sql`create index if not exists cmsgs_ch on cmsgs (ch, id desc)`;
       let rows = await sql`select * from channels`;
       if (!rows.some((r) => r.owner == null)) { for (const [k, n] of SEEDS) await sql`insert into channels (name, kind) values (${n}, ${k})`; rows = await sql`select * from channels`; }
-      for (const r of rows) chans.set(r.id, { ...r, members: r.members || [], last: null });
+      for (const r of rows) chans.set(r.id, { ...r, members: memArr(r.members), last: null });
       const lasts = await sql`select distinct on (ch) ch, name, text, at from cmsgs order by ch, id desc`;
       for (const l of lasts) { const c = chans.get(l.ch); if (c) c.last = { name: l.name, text: l.text, at: l.at }; }
     } else for (const [k, n] of SEEDS) { const id = memChId++; chans.set(id, { id, name: n, kind: k, priv: false, owner: null, members: [], last_at: new Date(), last: null }); }
@@ -25,7 +27,7 @@ export function makeCommunity({ sql, clients, send, getUser, frGet, isAdminPlaye
   const pushAll = (c, msg) => { for (const u of audience(c)) { const w = clients.get(u); if (w) send(w, msg); } };
   async function saveMembers(c) { if (sql) await sql`update channels set members = ${JSON.stringify(c.members)}::jsonb where id = ${c.id}`; }
   async function newChan(f) {
-    if (sql) { const r = (await sql`insert into channels (name, kind, priv, owner, members) values (${f.name}, ${f.kind}, ${f.priv}, ${f.owner}, ${JSON.stringify(f.members)}::jsonb) returning *`)[0]; const c = { ...r, members: r.members || [], last: null }; chans.set(c.id, c); return c; }
+    if (sql) { const r = (await sql`insert into channels (name, kind, priv, owner, members) values (${f.name}, ${f.kind}, ${f.priv}, ${f.owner}, ${JSON.stringify(f.members)}::jsonb) returning *`)[0]; const c = { ...r, members: memArr(r.members), last: null }; chans.set(c.id, c); return c; }
     const c = { id: memChId++, ...f, last_at: new Date(), last: null }; chans.set(c.id, c); return c;
   }
   async function delChan(c) { chans.delete(c.id); if (sql) { await sql`delete from channels where id = ${c.id}`; await sql`delete from cmsgs where ch = ${c.id}`; } else memMsgs.delete(c.id); }
