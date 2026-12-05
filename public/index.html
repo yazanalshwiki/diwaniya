@@ -1882,6 +1882,7 @@ function renderTable() {
     if (e.legal.includes(c)) setTimeout(() => act({ type: 'play', card: c }), 380);
     else toast('الورقة اللي جهزتها ما تنفع — اختر غيرها');
   }
+  if (mine >= 0 && Array.isArray(e.hand) && e.hand.length && /^[SHDC]\d/.test(e.hand[0])) e.hand = colorSort(e.hand);
   const hk = mine >= 0 ? e.hand.join(',') + '|' + (legalOn ? e.legal.join(',') : '') + '|' + (preSel || '') : '';
   if (hk !== handKey) {
     handKey = hk;
@@ -1894,6 +1895,9 @@ function renderTable() {
         el.classList.toggle('ok', legalOn && e.legal.includes(c)); el.classList.toggle('no', legalOn && !e.legal.includes(c));
         el.classList.toggle('sel', c === preSel); el.classList.remove('dealin'); el.style.animationDelay = '';
       });
+      // a suit ran out -> re-order so two same-colour suits never end up side by side
+      const byCard = {}; [...H.children].forEach((el) => { byCard[el.dataset.card] = el; });
+      if ([...H.children].map((el) => el.dataset.card).join(',') !== e.hand.join(',')) e.hand.forEach((c) => byCard[c] && H.appendChild(byCard[c]));
     } else H.innerHTML = mine >= 0 ? e.hand.map((c, i) => cardHtml(c, (legalOn ? (e.legal.includes(c) ? 'ok' : 'no') : '') + (c === preSel ? ' sel' : '') + (isDeal ? ' dealin' : ''), `data-card="${c}"${isDeal ? ` style="animation-delay:${i * 45}ms;--dx:${(6 - i) * 14}px"` : ''}`)).join('') : '';
     layoutHand();
   }
@@ -4258,6 +4262,17 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('.pl[data-seat], .sbox.full[data-pseat]'); if (!el) return;
   openPlayerCard(+(el.dataset.seat ?? el.dataset.pseat));
 });
+
+// Arrange suits so colours alternate (black/red/black/red) for whatever suits are in hand,
+// e.g. ♥ ♠ ♦ when clubs are gone — hearts and diamonds never sit together.
+function colorSort(hand) {
+  const has = (x) => hand.some((c) => c[0] === x);
+  const blacks = ['S', 'C'].filter(has), reds = ['H', 'D'].filter(has);
+  const [a, b] = blacks.length >= reds.length ? [blacks, reds] : [reds, blacks];
+  const order = []; for (let i = 0; i < a.length; i++) { order.push(a[i]); if (b[i]) order.push(b[i]); }
+  const pos = {}; order.forEach((x, i) => { pos[x] = i; });
+  return hand.slice().sort((p, q) => pos[p[0]] - pos[q[0]] || (+q.slice(1)) - (+p.slice(1)));
+}
 </script>
 </body>
 </html>
