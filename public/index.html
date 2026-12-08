@@ -1449,6 +1449,7 @@ function renderLeaders(list) {
 }
 // ===== lobby: game carousel + bottom tabs =====
 const GAMES = [
+  { cat: 'cards', g: 'baloot', ic: '🃏', n: 'بلوت', d: 'صن وحكم • شراكة', pl: '٤', art: '🃏' },
   { cat: 'cards', g: 'trixc', ic: '🎭', n: 'تركس كمبلكس', d: 'تدبيل الشيخ والبنات', pl: '٤', art: '🎭' },
   { cat: 'cards', g: 'trix', ic: '👑', n: 'تركس', d: '٥ لعبات بكل مملكة', pl: '٤', art: '👑' },
   { cat: 'cards', g: 'trixcp', ic: '🤝', n: 'كمبلكس شراكة', d: 'فريقين • شريكك مقابلك', pl: '٤', art: '🤝' },
@@ -1562,10 +1563,10 @@ async function share() {
 $('wShare').onclick = share; $('gCode').onclick = share;
 
 const posOf = (seat) => (seat - (room.mySeat >= 0 ? room.mySeat : 0) + 4) % 4;
-const isTeamGame = () => ['t41', 't61', 'trixp', 'trixcp'].includes(room.game);
+const isTeamGame = () => ['baloot', 't41', 't61', 'trixp', 'trixcp'].includes(room.game);
 
 const FLEX = ['ludo', 'snakes', 'pig', 'yatzy', 'liar', 'memory', 'hilo', 'words', 'draw', 'guess', 'trivia', 'tf', 'flags', 'capitals', 'proverbs', 'dishes', 'scramble', 'math', 'wyr'];
-const TEAM_GAMES = ['t41', 't61', 'trixp', 'trixcp', 'jackaroo'];
+const TEAM_GAMES = ['baloot', 't41', 't61', 'trixp', 'trixcp', 'jackaroo'];
 function waitKind(g) {
   if (g === 'jackaroo') return 'jack';
   if (g === 'ludo') return 'ludo';
@@ -1633,6 +1634,12 @@ function avatarHtml(s) {
   return avPic(s);
 }
 function playerInfo(e, i) {
+  if (e.type === 'baloot') {
+    const b = e.bids[i];
+    if (b) return b;
+    if (e.phase === 'playing' || e.phase === 'handEnd') return `${e.buyer === i ? '⭐ ' : ''}أكلات ${e.tricksWon[i]}`;
+    return e.buyer === i ? '⭐' : '';
+  }
   if (e.type === 't41') { const b = e.bids[i]; return b == null ? '' : `${e.tricksWon[i]}/${b}`; }
   if (e.type === 't61') {
     const b = e.bids[i];
@@ -1673,13 +1680,20 @@ function madeCls(e, i) {
 function crossHtml(e) {
   const pos = ['b', 'r', 't', 'l'];
   let vals = [0, 1, 2, 3].map((i) => (e.teamScores ? e.teamScores[i % 2] : e.scores[i]));
-  let center = e.type === 't41' ? 41 : e.type === 't61' ? 61 : `${Math.min(e.kingdom + 1, 4)}/4`;
+  let center = e.type === 'baloot' ? 152 : e.type === 't41' ? 41 : e.type === 't61' ? 61 : `${Math.min(e.kingdom + 1, 4)}/4`;
   const cells = [0, 1, 2, 3].map((i) => `<div class="p ${pos[posOf(i)]} ${i === room.mySeat ? 'me' : ''}">${vals[i]}</div>`).join('');
   return `<div class="bg"></div><div class="bg2"></div>${cells}<div class="c0">${center}</div>`;
 }
 function trumpHtml(e) {
   const tl = (t) => `<div class="tb-t"><b>الطرنيب</b><i class="sc">${suitHtml(t)}</i></div>`;
   if (e.type === 't41') return e.flipCard ? `${cardHtml(e.flipCard, '', 'style="--cw:30px"')}${tl(e.trump)}` : '';
+  if (e.type === 'baloot') {
+    const m = e.mult > 1 ? `<b style="color:#ff6b6b">${e.gahwa ? 'قهوة ☕' : '✖️' + e.mult}</b>` : '';
+    if (e.buyCard) return `${cardHtml(e.buyCard, '', 'style="--cw:30px"')}<small>المشترى${e.round === 2 ? '<br>جولة ٢' : ''}</small>`;
+    if (e.mode === 'sun') return `<div class="tb-t"><b>صن</b><i class="sc" style="font-size:22px">☀️</i></div>${m ? '<small>' + m + '</small>' : ''}`;
+    if (e.mode === 'hokm') return `${tl(e.trump).replace('الطرنيب', 'حكم')}${m ? '<small>' + m + '</small>' : ''}`;
+    return '';
+  }
   if (e.type === 't61') return e.trump ? tl(e.trump) : (e.high ? `<small>طلب ${e.high}</small>` : '<small>مزايدة</small>');
   if (e.type === 'trix') {
     if (!e.contract) return '<small>يختار…</small>';
@@ -1803,7 +1817,7 @@ function renderTable() {
   } else {
     let tr = e.trick, winner = null;
     if (!tr.length && e.lastTrick && (e.phase === 'handEnd' || e.phase === 'gameOver')) { tr = e.lastTrick.cards; winner = e.lastTrick.winner; }
-    if (tr.length === 4 && e.turn === -1 && winner === null) winner = trickWinnerC(tr, e.trump);
+    if (tr.length === 4 && e.turn === -1 && winner === null) winner = e.type === 'baloot' ? balootWinC(tr, e.trump) : trickWinnerC(tr, e.trump);
     const cw = Math.max(46, Math.min(92, $('felt').clientWidth * 0.22, $('felt').clientHeight * 0.26));
     const seen = prev && prev.code === room.code ? prev.trick : tr.map((t) => t.card);
     fh += `<div class="trick" style="--cw:${cw}px">` + tr.map((t) => {
@@ -1830,6 +1844,8 @@ function renderTable() {
     let btns = '';
     for (let v = a.bid.min; v <= a.bid.max; v++) btns += `<button class="gold" data-act='${JSON.stringify({ type: 'bid', value: v })}'>${v}</button>`;
     panel = `<h4>${e.type === 't41' ? 'اختر الطلبة' : 'المزايدة'}</h4>${e.type === 't41' && a.bid.min > 2 ? `<div style="text-align:center;color:#f3dc98;font-size:13px;margin:-4px 0 8px">⚠️ نقاطك ${e.scores[mine]} — الطلب الإجباري ${a.bid.min} أو أكثر</div>` : ''}<div class="g">${btns}</div>${a.canPass ? `<button class="pass" data-act='{"type":"pass"}'>باص</button>` : ''}`;
+  } else if (a && a.choices) {
+    panel = `<h4>${esc(a.choices.title)}</h4><div class="wide">` + a.choices.opts.filter((o) => !o.pass).map((o) => `<button class="gold" data-act='${JSON.stringify(o.a)}'>${o.l}</button>`).join('') + '</div>' + a.choices.opts.filter((o) => o.pass).map((o) => `<button class="pass" data-act='${JSON.stringify(o.a)}'>${o.l}</button>`).join('');
   } else if (a && a.trump) {
     panel = `<h4>اختر الطرنيب</h4><div class="g">` + ['S', 'H', 'D', 'C'].map((s) => `<button style="background:#fff;font-size:34px;box-shadow:0 3px 0 #999" data-act='${JSON.stringify({ type: 'trump', suit: s })}'>${suitHtml(s)}</button>`).join('') + '</div>';
   } else if (a && a.contracts) {
@@ -1886,7 +1902,7 @@ function renderTable() {
   const hk = mine >= 0 ? e.hand.join(',') + '|' + (legalOn ? e.legal.join(',') : '') + '|' + (preSel || '') : '';
   if (hk !== handKey) {
     handKey = hk;
-    const isDeal = e.hand.length === 13 && (!prev || prev.code !== room.code || prev.hand !== e.hand.join(','));
+    const isDeal = (e.type === 'baloot' ? e.hand.length === 5 || (e.hand.length === 8 && e.tricksWon.every((x) => !x) && !e.trick.length) : e.hand.length === 13) && (!prev || prev.code !== room.code || prev.hand !== e.hand.join(','));
     const have = [...H.children].map((c) => c.dataset.card);
     if (mine >= 0 && !isDeal && have.length && e.hand.every((c) => have.includes(c))) {
       [...H.children].forEach((el) => {
@@ -1968,15 +1984,16 @@ function playSounds(e, myTurn) {
   };
   const p = prev;
   prev = st;
-  if (!p || p.code !== st.code) { if (st.total === 52) SND.play('deal'); return; }
+  const full = e.type === 'baloot' ? st.total === 20 || st.total === 32 : st.total === 52;
+  if (!p || p.code !== st.code) { if (full) SND.play('deal'); return; }
   if (st.over && !p.over) {
     SND.play(mine >= 0 && e.winners.includes(mine) ? 'win' : 'lose');
     return;
   }
-  if (st.total === 52 && p.total < 52) { SND.play('deal'); }
+  if (full && p.total < st.total) { SND.play('deal'); }
   else if (st.total < p.total) SND.play('play');
   if (st.last !== p.last && st.last) setTimeout(() => SND.play('sweep'), 60);
-  if (st.bids !== p.bids && st.bids !== 'null' && st.total === 52 && p.total === 52) {
+  if (st.bids !== p.bids && st.bids !== 'null' && (e.type === 'baloot' || (st.total === 52 && p.total === 52))) {
     SND.play('bid');
     if (st.bidArr && p.bidArr) st.bidArr.forEach((b, i) => { if (b != null && p.bidArr[i] == null) setTimeout(() => bubble(i, b === 'pass' ? 'باص' : String(b), false), 40); });
   }
@@ -1988,7 +2005,7 @@ function playSounds(e, myTurn) {
   if (st.phase === 'handEnd' && p.phase !== 'handEnd' && mine >= 0) {
     const h = e.history[e.history.length - 1];
     let d = 0;
-    if (h) d = e.type === 't61' ? h.deltas[mine % 2] : e.type === 't41' ? h.deltas[mine] + h.deltas[(mine + 2) % 4] : h.deltas[mine];
+    if (h) d = e.type === 't61' || e.type === 'baloot' ? h.deltas[mine % 2] : e.type === 't41' ? h.deltas[mine] + h.deltas[(mine + 2) % 4] : h.deltas[mine];
     setTimeout(() => SND.play(d >= 0 ? 'good' : 'bad'), 350);
   }
   if (myTurn && !p.myTurn) {
@@ -1996,6 +2013,16 @@ function playSounds(e, myTurn) {
     try { navigator.vibrate && navigator.vibrate(60); } catch {}
     const L = $('gTurn'); L.classList.remove('flash'); void L.offsetWidth; L.classList.add('flash');
   }
+}
+function balootWinC(trick, trump) {
+  const N = { 7: 0, 8: 1, 9: 2, 11: 3, 12: 4, 13: 5, 10: 6, 14: 7 }, T = { 7: 0, 8: 1, 12: 2, 13: 3, 10: 4, 14: 5, 9: 6, 11: 7 };
+  const st = (c) => (c[0] === trump ? 100 + T[+c.slice(1)] : N[+c.slice(1)]);
+  let best = trick[0];
+  for (const t of trick.slice(1)) {
+    if (t.card[0] === best.card[0]) { if (st(t.card) > st(best.card)) best = t; }
+    else if (trump && t.card[0] === trump && best.card[0] !== trump) best = t;
+  }
+  return best.seat;
 }
 function trickWinnerC(trick, trump) {
   let best = trick[0];
@@ -2141,6 +2168,11 @@ function historyTable(e) {
     return `<table class="st"><tr><th>#</th><th>الطالب</th><th>الطلب</th><th>${nm(0)} و ${nm(2)}</th><th>${nm(1)} و ${nm(3)}</th></tr>` +
       e.history.map((h) => `<tr><td>${h.n}</td><td>${nm(h.bidder)}</td><td>${h.bid} ${SYM[h.trump]} ${h.made ? '✅' : '❌'}</td><td>${sgn(h.deltas[0])} <small>(${h.scores[0]})</small></td><td>${sgn(h.deltas[1])} <small>(${h.scores[1]})</small></td></tr>`).join('') + '</table>';
   }
+  if (e.type === 'baloot') {
+    const c = (h) => (h.mode === 'sun' ? '☀️ صن' : 'حكم ' + SYM[h.trump]) + (h.gahwa ? ' ☕' : h.mult > 1 ? ' ✖️' + h.mult : '') + (h.kaboot >= 0 ? ' 🔥كبوت' : '') + (h.made ? ' ✅' : ' ❌');
+    return `<table class="st"><tr><th>#</th><th>المشتري</th><th>العقد</th><th>${nm(0)} و ${nm(2)}</th><th>${nm(1)} و ${nm(3)}</th></tr>` +
+      e.history.map((h) => `<tr><td>${h.n}</td><td>${nm(h.buyer)}</td><td>${c(h)}</td>${[0, 1].map((t) => `<td>${sgn(h.deltas[t])} <small>(${h.scores[t]})</small>${h.proj[t] ? `<br><small>مشاريع ${h.proj[t]}</small>` : ''}</td>`).join('')}</tr>`).join('') + '</table>';
+  }
   const head = `<tr><th>#</th>${[0, 1, 2, 3].map((i) => `<th>${nm(i)}</th>`).join('')}</tr>`;
   if (e.type === 't41') {
     return `<table class="st">${head}` + e.history.map((h) => `<tr><td>${h.n}</td>${[0, 1, 2, 3].map((i) => `<td><small>${h.tricks[i]}/${h.bids[i]}</small> ${sgn(h.deltas[i])}<br><small>${h.scores[i]}</small></td>`).join('')}</tr>`).join('') + '</table>';
@@ -2154,6 +2186,7 @@ function showHandEnd() {
   if (overlayKind === 'handEnd' && $('modal').dataset.k === 'h' + e.history.length) return;
   let title = 'نهاية الجولة';
   if (e.type === 'trix') title = `انتهت ${TRIX_NAMES[h.contract]} ${TRIX_IC[h.contract]}`;
+  if (e.type === 'baloot') title = h.kaboot >= 0 ? 'كبوت! 🔥' : h.made ? `${esc(room.seats[h.buyer].name)} جابها ✅ (${h.abnat[h.buyer % 2]} بنط)` : `${esc(room.seats[h.buyer].name)} خسران ❌ (${h.abnat[h.buyer % 2]} بنط)`;
   if (e.type === 't61') title = h.made ? `${esc(room.seats[h.bidder].name)} جاب ${h.bid} ✅` : `${esc(room.seats[h.bidder].name)} انكسر على ${h.bid} ❌`;
   openModal('handEnd', `<h3>${title}</h3>${historyTable({ ...e, history: e.history.slice(-6) })}<p style="text-align:center;color:var(--muted);font-size:13px">الجولة الجاية تبدأ بعد ثواني…</p>`);
   $('modal').dataset.k = 'h' + e.history.length;
@@ -2180,9 +2213,9 @@ function totalsHtml(e) {
   const box = (label, val, mine) => `<div style="flex:1;background:${mine ? '#2a3a7a' : '#1b1b2e'};border:1px solid ${mine ? '#6fb8ff' : '#3a3a55'};border-radius:12px;padding:8px 6px;text-align:center"><div style="font-size:12px;color:#bbb">${label}</div><div style="font-size:24px;font-weight:800;color:var(--gold2);direction:ltr">${val}</div></div>`;
   const ms = room.mySeat;
   let cells;
-  if (e.type === 't61' || (e.type === 'trix' && e.partner)) cells = [0, 1].map((t) => box(`${nm(t)} و ${nm(t + 2)}`, e.teamScores[t], ms >= 0 && ms % 2 === t));
+  if (e.type === 't61' || e.type === 'baloot' || (e.type === 'trix' && e.partner)) cells = [0, 1].map((t) => box(`${nm(t)} و ${nm(t + 2)}`, e.teamScores[t], ms >= 0 && ms % 2 === t));
   else cells = [0, 1, 2, 3].map((i) => box(nm(i), e.scores[i], i === ms));
-  const goal = e.type === 't41' ? 'الهدف 41' : e.type === 't61' ? 'الهدف 61' : `المملكة ${Math.min(e.kingdom + 1, 4)} من 4`;
+  const goal = e.type === 'baloot' ? 'الهدف 152' : e.type === 't41' ? 'الهدف 41' : e.type === 't61' ? 'الهدف 61' : `المملكة ${Math.min(e.kingdom + 1, 4)} من 4`;
   return `<div style="text-align:center;color:var(--muted);font-size:13px;margin-bottom:8px">${goal} • الجولة ${e.history.length + (e.over ? 0 : 1)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${cells.join('')}</div>`;
 }
 function showResults() {
@@ -3768,6 +3801,14 @@ const RULES = {
     'إذا مجموع الطلبات أقل من 11 تنعاد التوزيعة.',
     'النقاط: 2–4 بقيمتها، ومن 5 وطالع تنحسب ضعف (5=10، 6=12 … 13=26). إذا ما جبت طلبك ينخصم نفس الرقم.',
     'يربح الفريق لما واحد منهم يوصل 41 وشريكه رصيده موجب.'],
+  baloot: ['شراكة (شريكك مقابلك). ٣٢ ورقة من ٧ للآص. كل واحد ياخد ٥ وتنكشف ورقة <b>المشترى</b>.',
+    'الجولة الأولى: <b>حكم</b> (الحكم نقشة المشترى) أو <b>صن</b> (بدون حكم) أو <b>أشكل</b> (صن والمشترى لشريكك — لآخر اثنين بس) أو <b>بس</b>. إذا حدا قال حكم، اللي بعده بيقدر يقلبها صن. إذا الكل قال بس، جولة ثانية تختار فيها حكم بنقشة ثانية أو صن، وإذا الكل قال بس ينعاد التوزيع.',
+    'المشتري ياخد المشترى + ورقتين، والباقي ٣ ٣، فبيصير مع الكل ٨.',
+    'الترتيب بالصن وبالنقشات العادية: A ١٠ K Q J ٩ ٨ ٧. بالحكم: J ٩ A ١٠ K Q ٨ ٧. لازم تنزل من نفس النقشة، وإذا الحكم نازل لازم تكبّر إذا بتقدر، وإذا ما عندك النقشة لازم تقطع بالحكم إلا إذا شريكك ماسك.',
+    'البنط: A=11، 10=10، K=4، Q=3، J=2. بالحكم: J الحكم=20 و٩ الحكم=14. آخر أكلة +10. الصن = ٢٦ نقطة، والحكم = ١٦.',
+    'المشاريع بتنحسب لحالها بأول أكلة: سرا (٣ ورا بعض) ٤ صن/٢ حكم، خمسين ١٠/٥، مية ١٠٠ (٥ ورا بعض أو ٤ من نفس الورقة) ٢٠/١٠، أربعمية (٤ آصات بالصن) ٤٠. <b>بلوت</b> (الشايب والبنت من الحكم) = ٢. بس الفريق صاحب أقوى مشروع بياخد مشاريعه.',
+    'إذا المشتري ما جاب أكتر من الخصم يصير <b>خسران</b> والخصم ياخد كل شي. الكبوت (كل الأكلات): صن ٤٤ وحكم ٢٥.',
+    'الدبل بالحكم: دبل ✖️2 ← ثري ✖️3 ← فور ✖️4 ← قهوة ☕ (اللي بيربح الجولة بياخد اللعبة). بالصن الدبل بس إذا المشتري فوق ١٠٠ والخصم تحت. أول فريق يوصل <b>١٥٢</b> بيربح.'],
   t61: ['فريقين. المزايدة من 7 لـ13 وكل واحد يزيد أو يباص. اللي يرسى عليه الطلب يختار الطرنيب ويبدأ.',
     'إذا جاب الفريق طلبه ياخد عدد لماته والفريق التاني ما ياخد شيء، وإذا انكسر ينخصم منه الطلب والفريق التاني ياخد لماته.',
     'الكبوت (13 لمة) بدون ما تطلبه = 16، إذا طلبت 13 وجبتها = 26، وإذا انكسرت = −16. أول فريق يوصل 61 يربح.'],
@@ -4266,12 +4307,16 @@ document.addEventListener('click', (ev) => {
 // Arrange suits so colours alternate (black/red/black/red) for whatever suits are in hand,
 // e.g. ♥ ♠ ♦ when clubs are gone — hearts and diamonds never sit together.
 function colorSort(hand) {
+  const e = room && room.engine;
+  const bal = e && e.type === 'baloot';
+  const N = { 7: 0, 8: 1, 9: 2, 11: 3, 12: 4, 13: 5, 10: 6, 14: 7 }, T = { 7: 0, 8: 1, 12: 2, 13: 3, 10: 4, 14: 5, 9: 6, 11: 7 };
+  const rk = (c) => (bal ? (c[0] === e.trump ? T : N)[+c.slice(1)] : +c.slice(1));
   const has = (x) => hand.some((c) => c[0] === x);
   const blacks = ['S', 'C'].filter(has), reds = ['H', 'D'].filter(has);
   const [a, b] = blacks.length >= reds.length ? [blacks, reds] : [reds, blacks];
   const order = []; for (let i = 0; i < a.length; i++) { order.push(a[i]); if (b[i]) order.push(b[i]); }
   const pos = {}; order.forEach((x, i) => { pos[x] = i; });
-  return hand.slice().sort((p, q) => pos[p[0]] - pos[q[0]] || (+q.slice(1)) - (+p.slice(1)));
+  return hand.slice().sort((p, q) => pos[p[0]] - pos[q[0]] || rk(q) - rk(p));
 }
 </script>
 </body>
