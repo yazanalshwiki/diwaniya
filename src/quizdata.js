@@ -253,7 +253,7 @@ function mathQ() {
   else if (t === 2) { a = 3 + Math.floor(Math.random() * 10); b = 3 + Math.floor(Math.random() * 10); ans = a * b; q = `${a} × ${b}`; }
   else { b = 2 + Math.floor(Math.random() * 9); ans = 2 + Math.floor(Math.random() * 11); a = b * ans; q = `${a} ÷ ${b}`; }
   const o = new Set(); while (o.size < 3) { const d = ans + (Math.floor(Math.random() * 7) - 3) * (t === 2 ? b > 1 ? 1 : 2 : 1) + (Math.random() < 0.5 ? 10 : -10) * (Math.random() < 0.3 ? 1 : 0); if (d !== ans && d >= 0) o.add(d); }
-  return { cat: 'رياضيات سريعة', q: q + ' = ؟', big: true, a: String(ans), o: [...o].map(String) };
+  return { cat: 'رياضيات سريعة', q: '\u2066' + q + ' = ?\u2069', big: true, a: String(ans), o: [...o].map(String) };
 }
 
 export const QUIZ_KINDS = {

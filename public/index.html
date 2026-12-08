@@ -1036,6 +1036,11 @@ button.ghost{border-color:rgba(255,255,255,.14)!important;background:rgba(255,25
 .pl[data-seat],.sbox.full{cursor:pointer}
 .pcav{width:86px;height:86px;margin:0 auto;border-radius:50%;overflow:hidden;border:2px solid rgba(212,175,90,.7);box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .pcav>*{width:100%;height:100%}
+.rb.dn{transform:translate(-50%,0);animation:rbinD .3s cubic-bezier(.2,1.6,.4,1) both, rboutD .4s ease-in 2.6s forwards}
+.rb.dn::after{top:-7px;bottom:auto;border:8px solid transparent;border-bottom-color:#fff;border-top:0}
+@keyframes rbinD{from{transform:translate(-50%,-30%) scale(.3);opacity:0}}
+@keyframes rboutD{to{transform:translate(-50%,60%);opacity:0}}
+.gprompt.big.eq{font-size:clamp(34px,11vw,72px)!important;white-space:nowrap;direction:ltr}
 </style>
 </head>
 <body>
@@ -2687,7 +2692,7 @@ function renderGuess(e) {
     const rv = e.phase === 'reveal';
     const top = e.hintMode
       ? `<div class="gtitle">${e.kind === 'dishes' ? 'ماذا هالأكلة؟ 🍽️' : 'مين هو؟ 🤔'}</div><div class="ghints">${[0, 1, 2].map((k) => k < e.hints.length ? `<div class="gh${k === e.hints.length - 1 && !rv && k ? ' new' : ''}"><b>${k + 1}</b>${esc(e.hints[k])}</div>` : `<div class="gh lock"><b>${k + 1}</b>🔒 تلميح جاي…</div>`).join('')}</div>${!rv ? `<div class="gsub">جاوب الآن وخود <b>${[30, 20, 10][e.stage]}</b> نقطة — كل ما استنيت تلميح تقلّ النقاط</div>` : '<div class="gsub">&nbsp;</div>'}`
-      : `<div class="gprompt${e.big ? ' big' : ''}">${esc(e.prompt)}</div>`;
+      : `<div class="gprompt${e.big ? ' big' : ''}${/^\u2066/.test(e.prompt || '') ? ' eq' : ''}">${esc(e.prompt)}</div>`;
     const cnt = (k) => (rv && e.ans ? e.ans.filter((x) => x && x.o === k).length : 0);
     const opts = `<div class="gopts${e.opts.length === 2 ? ' two' : ''}">${e.opts.map((o, k) => { let c = ''; if (rv) c = e.wyr ? (e.counts && e.counts[k] >= e.counts[1 - k] ? 'ok' : 'dim') : k === e.correct ? 'ok' : e.my && e.my.o === k ? 'bad' : 'dim'; else if (e.my && e.my.o === k) c = 'pick'; return `<button class="gopt ${c}" data-go="${k}" ${rv || e.my || mine < 0 ? 'disabled' : ''}>${esc(o)}${rv && e.wyr ? `<small>${cnt(k)} 👤</small>` : ''}</button>`; }).join('')}</div>`;
     const res = rv ? (e.wyr ? `<div class="gsub">${e.my ? (e.my.ok ? '👍 اخترت مثل الأغلبية +10' : '🤷 اخترت عكس الأغلبية') : 'ما اخترت'}</div>` : `<div class="gans">✅ ${esc(e.opts[e.correct])}</div>${e.explain ? `<div class="gexp">💡 ${esc(e.explain)}</div>` : ''}<div class="gsub">${e.my ? (e.my.ok ? `صح! +${e.my.pts}` : 'غلط') : 'ما جاوبت'}</div>`) : `<div class="gbar"><i data-cdbar="${e.qms}"></i></div>`;
@@ -3365,8 +3370,9 @@ function bubble(seat, text, emo) {
   const b = document.createElement('div');
   b.className = 'rb' + (emo === 'img' ? ' img' : emo ? ' emo' : '');
   if (emo === 'img') b.innerHTML = `<img src="/img/emo/${text}.webp" alt="">`; else b.textContent = text;
-  b.style.left = r.left + r.width / 2 + 'px';
-  b.style.top = r.top - 4 + 'px';
+  b.style.left = Math.max(60, Math.min(innerWidth - 60, r.left + r.width / 2)) + 'px';
+  // seats at the very top would push the bubble under the header -> show it below the avatar instead
+  if (r.top < 104) { b.classList.add('dn'); b.style.top = r.bottom + 6 + 'px'; } else b.style.top = r.top - 4 + 'px';
   $('fx').appendChild(b);
   setTimeout(() => b.remove(), 3200);
 }
